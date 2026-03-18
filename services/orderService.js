@@ -1,5 +1,15 @@
 const repo = require("../repository/orderRepository");
 const calc = require("../utils/priceCalculator");
+const VALID_STATUSES = ["CREATED", "PAID", "SHIPPED", "COMPLETED", "CANCELLED"];
+let nextOrderId = 1;
+
+const ALLOWED_TRANSITIONS = {
+    CREATED: ["PAID", "CANCELLED"],
+    PAID: ["SHIPPED", "CANCELLED"],
+    SHIPPED: ["COMPLETED"],
+    COMPLETED: [],
+    CANCELLED: []
+};
 
 exports.createOrder = (data) => {
     if (!data || typeof data !== "object") {
@@ -12,7 +22,7 @@ exports.createOrder = (data) => {
     const total = calc.calculateTotal(items, discount);
 
     const order = {
-        id: Date.now(),
+        id: nextOrderId++,
         items: items,
         discount: discount,
         total: total,
@@ -66,8 +76,33 @@ exports.payOrder = async (id) => {
 };
 
 exports.updateStatus = (id, status) => {
-
     const order = repo.findById(id);
+    if (!order) {
+        throw createError("order not found", 404);
+    }
+
+    if (typeof status !== "string" || status.trim().length === 0) {
+        throw createError("status is required", 400);
+    }
+
+    if (!VALID_STATUSES.includes(status)) {
+        throw createError(
+            `invalid status. allowed statuses: ${VALID_STATUSES.join(", ")}`,
+            400
+        );
+    }
+
+    if (order.status === status) {
+        throw createError(`order is already in status ${status}`, 409);
+    }
+
+    const allowed = ALLOWED_TRANSITIONS[order.status] || [];
+    if (!allowed.includes(status)) {
+        throw createError(
+            `invalid status transition from ${order.status} to ${status}`,
+            409
+        );
+    }
 
     order.status = status;
 
@@ -79,3 +114,14 @@ exports.updateStatus = (id, status) => {
 function fakePayment() {
     return new Promise(resolve => setTimeout(resolve, 1000));
 }
+
+function createError(message, statusCode) {
+    const error = new Error(message);
+    error.statusCode = statusCode;
+    return error;
+}
+
+exports.__resetForTests = () => {
+    repo.reset();
+    nextOrderId = 1;
+};

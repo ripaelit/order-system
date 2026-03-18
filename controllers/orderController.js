@@ -29,6 +29,11 @@ exports.payOrder = async (req, res) => {
 };
 
 exports.updateStatus = (req, res) => {
-    const order = service.updateStatus(req.params.id, req.body.status);
-    res.json(order);
+    try {
+        const nextStatus = req.body ? req.body.status : undefined;
+        const order = service.updateStatus(req.params.id, nextStatus);
+        res.json(order);
+    } catch (error) {
+        res.status(error.statusCode || 400).json({ error: error.message });
+    }
 };

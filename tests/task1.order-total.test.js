@@ -4,6 +4,10 @@ const assert = require("node:assert/strict");
 const calc = require("../utils/priceCalculator");
 const service = require("../services/orderService");
 
+test.beforeEach(() => {
+    service.__resetForTests();
+});
+
 test("calculates correct total with multiple items and discount", () => {
     const total = calc.calculateTotal(
         [

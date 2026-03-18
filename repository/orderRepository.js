@@ -16,3 +16,7 @@ exports.update = (order) => {
     const index = orders.findIndex(o => o.id == order.id);
     orders[index] = order;
 };
+
+exports.reset = () => {
+    orders = [];
+};
