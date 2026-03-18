@@ -14,7 +14,7 @@ const ALLOWED_TRANSITIONS = {
 
 exports.createOrder = (data) => {
     if (!data || typeof data !== "object") {
-        throw new Error("request body is required");
+        throw createError("request body is required", 400);
     }
 
     const discount = data.discount ?? 0;
@@ -63,11 +63,11 @@ exports.getOrders = (query = {}) => {
 exports.updateOrder = (id, data) => {
     const order = repo.findById(id);
     if (!order) {
-        throw new Error("order not found");
+        throw createError("order not found", 404);
     }
 
     if (!data || typeof data !== "object") {
-        throw new Error("request body is required");
+        throw createError("request body is required", 400);
     }
 
     const nextItems = data.items ?? order.items;
