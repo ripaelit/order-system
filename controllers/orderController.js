@@ -10,7 +10,12 @@ exports.createOrder = (req, res) => {
 };
 
 exports.getOrders = (req, res) => {
-    res.json(service.getOrders());
+    try {
+        const result = service.getOrders(req.query);
+        res.json(result);
+    } catch (error) {
+        res.status(error.statusCode || 400).json({ error: error.message });
+    }
 };
 
 exports.updateOrder = (req, res) => {

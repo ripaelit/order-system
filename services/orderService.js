@@ -33,8 +33,30 @@ exports.createOrder = (data) => {
     return order;
 };
 
-exports.getOrders = () => {
-    return repo.findAll();
+exports.getOrders = (query = {}) => {
+    const page = query.page === undefined ? 1 : Number(query.page);
+    const limit = query.limit === undefined ? 20 : Number(query.limit);
+
+    if (!Number.isInteger(page) || page < 1) {
+        throw createError("page must be a positive integer", 400);
+    }
+
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        throw createError("limit must be an integer between 1 and 100", 400);
+    }
+
+    const pageResult = repo.findPage(page, limit);
+    const totalPages = Math.ceil(pageResult.total / limit);
+
+    return {
+        data: pageResult.data,
+        pagination: {
+            page: page,
+            limit: limit,
+            total: pageResult.total,
+            totalPages: totalPages
+        }
+    };
 };
 
 exports.updateOrder = (id, data) => {
