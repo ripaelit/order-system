@@ -5,7 +5,7 @@ exports.save = (order) => {
 };
 
 exports.findAll = () => {
-    return orders;
+    return orders.slice();
 };
 
 exports.findById = (id) => {

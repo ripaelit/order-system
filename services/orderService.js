@@ -2,13 +2,19 @@ const repo = require("../repository/orderRepository");
 const calc = require("../utils/priceCalculator");
 
 exports.createOrder = (data) => {
+    if (!data || typeof data !== "object") {
+        throw new Error("request body is required");
+    }
 
-    const total = calc.calculateTotal(data.items, data.discount);
+    const discount = data.discount ?? 0;
+    const items = data.items;
+
+    const total = calc.calculateTotal(items, discount);
 
     const order = {
         id: Date.now(),
-        items: data.items,
-        discount: data.discount,
+        items: items,
+        discount: discount,
         total: total,
         status: "CREATED"
     };
@@ -19,6 +25,27 @@ exports.createOrder = (data) => {
 
 exports.getOrders = () => {
     return repo.findAll();
+};
+
+exports.updateOrder = (id, data) => {
+    const order = repo.findById(id);
+    if (!order) {
+        throw new Error("order not found");
+    }
+
+    if (!data || typeof data !== "object") {
+        throw new Error("request body is required");
+    }
+
+    const nextItems = data.items ?? order.items;
+    const nextDiscount = data.discount ?? order.discount ?? 0;
+
+    order.items = nextItems;
+    order.discount = nextDiscount;
+    order.total = calc.calculateTotal(nextItems, nextDiscount);
+
+    repo.update(order);
+    return order;
 };
 
 exports.payOrder = async (id) => {
