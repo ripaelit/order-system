@@ -2,6 +2,7 @@ const repo = require("../repository/orderRepository");
 const calc = require("../utils/priceCalculator");
 const VALID_STATUSES = ["CREATED", "PAID", "SHIPPED", "COMPLETED", "CANCELLED"];
 let nextOrderId = 1;
+const inFlightPayments = new Map();
 
 const ALLOWED_TRANSITIONS = {
     CREATED: ["PAID", "CANCELLED"],
@@ -81,20 +82,54 @@ exports.updateOrder = (id, data) => {
 };
 
 exports.payOrder = async (id) => {
-
     const order = repo.findById(id);
+    if (!order) {
+        throw createError("order not found", 404);
+    }
 
     if (order.status === "PAID") {
         return order;
     }
 
-    await fakePayment();
+    if (order.status !== "CREATED") {
+        throw createError(`cannot pay order in status ${order.status}`, 409);
+    }
 
-    order.status = "PAID";
+    if (inFlightPayments.has(id)) {
+        return inFlightPayments.get(id);
+    }
 
-    repo.update(order);
+    const paymentPromise = (async () => {
+        await fakePayment();
 
-    return order;
+        const latestOrder = repo.findById(id);
+        if (!latestOrder) {
+            throw createError("order not found", 404);
+        }
+
+        if (latestOrder.status === "PAID") {
+            return latestOrder;
+        }
+
+        if (latestOrder.status !== "CREATED") {
+            throw createError(`cannot pay order in status ${latestOrder.status}`, 409);
+        }
+
+        latestOrder.status = "PAID";
+        latestOrder.paidAt = new Date().toISOString();
+
+        repo.update(latestOrder);
+
+        return latestOrder;
+    })();
+
+    inFlightPayments.set(id, paymentPromise);
+
+    try {
+        return await paymentPromise;
+    } finally {
+        inFlightPayments.delete(id);
+    }
 };
 
 exports.updateStatus = (id, status) => {
@@ -146,4 +181,5 @@ function createError(message, statusCode) {
 exports.__resetForTests = () => {
     repo.reset();
     nextOrderId = 1;
+    inFlightPayments.clear();
 };
